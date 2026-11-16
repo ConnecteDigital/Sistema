@@ -4,7 +4,7 @@
  * Tudo em regime de caixa e só com o que foi recebido/pago, salvo onde dito.
  */
 import { addMonths, daysBetween, eachMonth, endOfMonth, startOfMonth } from "./dates";
-import { balanceAt, movementsIn, type Scope } from "./finance";
+import { balanceAt, categoriesOf, movementsIn, type Scope } from "./finance";
 import type { Contact, DateRange, FinanceData, ISODate, Movement } from "./types";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -142,7 +142,9 @@ export function computeInsights(data: FinanceData, scope: Scope, period: DateRan
   for (const m of inPeriod) {
     const c = m.contactId ? contacts.get(m.contactId) : undefined;
     bump(byClient, c?.id ?? "-", c?.name ?? "Sem cliente", m.amount);
-    bump(byCategory, m.categoryId ?? "-", categories.get(m.categoryId ?? "")?.name ?? "Sem categoria", m.amount);
+    // Receita com categorias adicionais (ex.: Mensalidade + Freelancer) conta o valor cheio em cada uma.
+    const cats = categoriesOf(m);
+    for (const id of cats.length ? cats : ["-"]) bump(byCategory, id, categories.get(id)?.name ?? "Sem categoria", m.amount);
     const place = c ? placeOf(c) : { city: null, state: null };
     if (place.state) bump(byState, place.state, UF_NAME[place.state] ?? place.state, m.amount);
     if (place.city) bump(byCity, `${place.city}/${place.state}`, `${place.city}${place.state ? ` · ${place.state}` : ""}`, m.amount);
@@ -186,8 +188,9 @@ export function computeInsights(data: FinanceData, scope: Scope, period: DateRan
     }
     monthRows[i].revenue += m.amount;
     if (m.contactId) monthClients[i].add(m.contactId);
-    const key = topCategoryKeys.includes(m.categoryId ?? "-") ? (m.categoryId ?? "-") : "outros";
-    monthRows[i].byCategory[key] = (monthRows[i].byCategory[key] ?? 0) + m.amount;
+    const cats = categoriesOf(m);
+    const keys = new Set((cats.length ? cats : ["-"]).map((id) => (topCategoryKeys.includes(id) ? id : "outros")));
+    for (const key of keys) monthRows[i].byCategory[key] = (monthRows[i].byCategory[key] ?? 0) + m.amount;
   }
   monthRows.forEach((r, i) => {
     r.revenue = round2(r.revenue);

@@ -194,9 +194,12 @@ export function CategoryDialog({ category, groupId, onClose }: { category: Categ
   const groups = React.useMemo(() => [...(data?.groups ?? [])].sort((a, b) => a.position - b.position), [data]);
   const currentType = groups.find((g) => g.id === group)?.type;
   const usage = React.useMemo(() => {
-    if (!category || !data) return { movements: 0, recurrences: 0 };
+    if (!category || !data) return { movements: 0, recurrences: 0, asExtra: [] };
+    // Conta também os lançamentos em que ela é categoria adicional.
+    const asExtra = data.movements.filter((m) => m.categoryId !== category.id && m.extraCategoryIds?.includes(category.id));
     return {
-      movements: data.movements.filter((m) => m.categoryId === category.id).length,
+      asExtra,
+      movements: data.movements.filter((m) => m.categoryId === category.id).length + asExtra.length,
       recurrences: data.recurrences.filter((r) => r.categoryId === category.id).length,
     };
   }, [category, data]);
@@ -229,7 +232,7 @@ export function CategoryDialog({ category, groupId, onClose }: { category: Categ
 
   function save(e: React.FormEvent) {
     e.preventDefault();
-    if (confirmDelete && category) return run(() => deleteCategory(category.id, moveTo || null), "Categoria excluída");
+    if (confirmDelete && category) return run(() => deleteCategory(category.id, moveTo || null, usage.asExtra), "Categoria excluída");
     if (!name.trim()) return setMessage("Dê um nome para a categoria.");
     if (!group) return setMessage("Escolha o grupo.");
     const position = data?.categories.filter((c) => c.groupId === group).length ?? 0;

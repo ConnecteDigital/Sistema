@@ -352,7 +352,15 @@ export async function updateCategory(id: string, c: Partial<CategoryInput>) {
 }
 
 /** Exclui a categoria; os lançamentos e recorrências dela passam para `moveTo` (ou ficam sem categoria). */
-export async function deleteCategory(id: string, moveTo: string | null) {
+/**
+ * Exclui a categoria, passando seus lançamentos/séries para `moveTo`. `asExtra` são os lançamentos
+ * que a têm como categoria adicional: nela também é trocada (ou só retirada, sem destino).
+ */
+export async function deleteCategory(id: string, moveTo: string | null, asExtra: Pick<Movement, "id" | "categoryId" | "extraCategoryIds">[] = []) {
+  for (const m of asExtra) {
+    const next = (m.extraCategoryIds ?? []).map((x) => (x === id ? moveTo : x)).filter((x, i, all): x is string => !!x && x !== m.categoryId && all.indexOf(x) === i);
+    await check(db().from("movements").update({ extra_category_ids: next.length ? next : null }).eq("id", m.id));
+  }
   await check(db().from("movements").update({ category_id: moveTo }).eq("category_id", id));
   await check(db().from("recurrences").update({ category_id: moveTo }).eq("category_id", id));
   await check(db().from("categories").delete().eq("id", id));

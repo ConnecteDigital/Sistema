@@ -15,7 +15,7 @@ describe("categorias adicionais", () => {
   });
 });
 
-describe("relatório por categoria com categorias adicionais", () => {
+describe("relatórios com categorias adicionais", () => {
   const mov = (p: Partial<Movement>): Movement => ({
     id: Math.random().toString(), type: "inflow", date: "2026-11-05", competenceDate: "2026-11-05", dueDate: "2026-11-05", amount: 0,
     description: "", bankAccountId: "acc", categoryId: null, contactId: null, recurrenceId: null, paid: true,
@@ -25,12 +25,12 @@ describe("relatório por categoria com categorias adicionais", () => {
     companyName: "", accounts: [{ id: "acc", name: "Caixa", bank: null, branch: null, accountNumber: null, initialBalance: 0, color: null, active: true, position: 0 }],
     groups: [], categories: [{ id: "mens", groupId: "g", name: "Mensalidade", icon: null, position: 0 }, { id: "free", groupId: "g", name: "Freelancer", icon: null, position: 1 }],
     contacts: [], recurrences: [], transfers: [], cards: [],
-    movements: [mov({ amount: 4000, categoryId: "mens", extraCategoryIds: ["free"] }), mov({ amount: 850, categoryId: "free" })],
+    movements: [mov({ amount: 4000, categoryId: "free", extraCategoryIds: ["mens"] }), mov({ amount: 1000, categoryId: "mens" })],
   } as FinanceData;
 
-  it("conta o valor cheio em cada categoria, mas o total uma vez só", () => {
+  it("o valor conta uma vez só, na primeira categoria", () => {
     const r = expensesByCategory(data, { accountIds: [] }, { start: "2026-11-01", end: "2026-11-30" }, 10, "inflow");
-    expect(r.total).toBe(4850);
-    expect(Object.fromEntries(r.rows.map((x) => [x.name, x.amount]))).toEqual({ Mensalidade: 4000, Freelancer: 4850 });
+    expect(r.total).toBe(5000);
+    expect(Object.fromEntries(r.rows.map((x) => [x.name, x.amount]))).toEqual({ Freelancer: 4000, Mensalidade: 1000 });
   });
 });

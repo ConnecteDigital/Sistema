@@ -5,7 +5,6 @@ import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "@/components/ui/primitives";
 import { eachDay } from "@/lib/dates";
-import { categoriesOf } from "@/lib/finance";
 import { formatBRL, formatCompact } from "@/lib/format";
 import type { DateRange, Movement, MovementType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -156,23 +155,19 @@ export function useRankings(movements: Movement[]) {
   return React.useMemo(() => {
     const contact = new Map(data?.contacts.map((c) => [c.id, c.name]) ?? []);
     const category = new Map(data?.categories.map((c) => [c.id, c.name]) ?? []);
-    const group = (keysOf: (m: Movement) => (string | null)[], nameOf: (k: string) => string | undefined, none: string) => {
+    const group = (keyOf: (m: Movement) => string | null, nameOf: (k: string) => string | undefined, none: string) => {
       const totals = new Map<string, number>();
       for (const m of movements) {
-        const keys = keysOf(m);
-        for (const key of keys.length ? keys : [null]) {
-          const k = key ?? "none";
-          totals.set(k, (totals.get(k) ?? 0) + m.amount);
-        }
+        const k = keyOf(m) ?? "none";
+        totals.set(k, (totals.get(k) ?? 0) + m.amount);
       }
       return [...totals.entries()]
         .map(([key, amount]) => ({ key, name: key === "none" ? none : nameOf(key) ?? none, amount: Math.round(amount * 100) / 100 }))
         .sort((a, b) => b.amount - a.amount);
     };
     return {
-      byContact: group((m) => [m.contactId], (k) => contact.get(k), "Sem vínculo"),
-      // Categorias adicionais: o valor cheio aparece em cada uma.
-      byCategory: group((m) => categoriesOf(m), (k) => category.get(k), "Sem categoria"),
+      byContact: group((m) => m.contactId, (k) => contact.get(k), "Sem vínculo"),
+      byCategory: group((m) => m.categoryId, (k) => category.get(k), "Sem categoria"),
     };
   }, [movements, data]);
 }

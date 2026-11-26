@@ -223,7 +223,7 @@ export function InsightsView({ period, accountIds }: { period: DateRange; accoun
         </Section>
       </div>
 
-      <Section title="Receita por serviço" icon={<Sparkles />} subtitle="Quanto cada tipo de serviço trouxe, mês a mês (12 meses). Receita com mais de uma categoria aparece com o valor cheio em cada uma.">
+      <Section title="Receita por serviço" icon={<Sparkles />} subtitle="Quanto cada tipo de serviço trouxe, mês a mês (12 meses)">
         <div className="h-[280px]">
           <ResponsiveContainer>
             <BarChart data={serviceRows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>

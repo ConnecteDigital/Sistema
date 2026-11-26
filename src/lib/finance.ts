@@ -315,23 +315,19 @@ export function cashflowStatement(data: FinanceData, scope: Scope, range: DateRa
   };
 }
 
-/**
- * Valores realizados por categoria (aba Categorias dos relatórios); despesas por padrão.
- * Lançamento com categorias adicionais conta o valor cheio em cada uma; o total conta uma vez só.
- */
+/** Valores realizados por categoria (aba Categorias dos relatórios); despesas por padrão. */
 export function expensesByCategory(data: FinanceData, scope: Scope, range: DateRange, top = 5, type: "inflow" | "outflow" = "outflow") {
   const catById = new Map(data.categories.map((c) => [c.id, c]));
   const totals = new Map<string, number>();
-  let total = 0;
   for (const m of movementsIn(data, scope, range)) {
     if (!m.paid || m.type !== type) continue;
-    total += m.amount;
-    const keys = categoriesOf(m);
-    for (const key of keys.length ? keys : ["none"]) totals.set(key, (totals.get(key) ?? 0) + m.amount);
+    const key = m.categoryId ?? "none";
+    totals.set(key, (totals.get(key) ?? 0) + m.amount);
   }
   const all = [...totals.entries()]
     .map(([id, amount]) => ({ id, name: catById.get(id)?.name ?? "Sem categoria", amount: round2(amount) }))
     .sort((a, b) => b.amount - a.amount);
+  const total = all.reduce((s, r) => s + r.amount, 0);
   const head = all.slice(0, top);
   const rest = all.slice(top);
   if (rest.length) head.push({ id: "others", name: "Outros", amount: round2(rest.reduce((s, r) => s + r.amount, 0)) });

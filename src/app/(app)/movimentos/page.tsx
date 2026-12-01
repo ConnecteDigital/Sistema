@@ -144,13 +144,14 @@ export default function MovimentosPage() {
     return data.movements.filter((m) => inRange(dateOf(m), range));
   }, [data, range, filters.regime]);
 
-  const filtered = React.useMemo(() => {
-    if (!lookups) return [];
+  // Passa nos filtros da tela? (ignoreType: vale tudo menos Todos/Entradas/Saídas, para os cards de cada lado)
+  const { filtered, sides: filteredSides } = React.useMemo(() => {
+    if (!lookups) return { filtered: [] as Movement[], sides: [] as Movement[] };
     const q = query.trim().toLowerCase();
     const min = filters.min ? Number(filters.min.replace(",", ".")) : null;
     const max = filters.max ? Number(filters.max.replace(",", ".")) : null;
-    const rows = inPeriod.filter((m) => {
-      if (type !== "all" && m.type !== type) return false;
+    const passes = (m: Movement, ignoreType = false) => {
+      if (!ignoreType && type !== "all" && m.type !== type) return false;
       if (filters.accountIds.length && !filters.accountIds.includes(m.bankAccountId)) return false;
       if (filters.status === "paid" && !m.paid) return false;
       if (filters.status === "open" && m.paid) return false;
@@ -168,23 +169,32 @@ export default function MovimentosPage() {
         if (!hay.includes(q)) return false;
       }
       return true;
-    });
+    };
+    const rows = inPeriod.filter((m) => passes(m));
     const dir = sort.dir === "asc" ? 1 : -1;
-    return rows.sort((a, b) => {
+    rows.sort((a, b) => {
       if (sort.key === "amount") return (a.amount - b.amount) * dir;
       if (sort.key === "description") return a.description.localeCompare(b.description, "pt-BR") * dir;
       return (a.date.localeCompare(b.date) || a.description.localeCompare(b.description, "pt-BR")) * dir;
     });
+    return { filtered: rows, sides: inPeriod.filter((m) => passes(m, true)) };
   }, [inPeriod, lookups, query, type, filters, sort, today]);
 
   if (!data || !lookups) return <LoadingState error={error} />;
 
   const sum = (ms: { amount: number }[]) => ms.reduce((s, m) => s + m.amount, 0);
-  const ins = inPeriod.filter((m) => m.type === "inflow");
-  const outs = inPeriod.filter((m) => m.type === "outflow");
-  const overdue = inPeriod.filter((m) => !m.paid && m.date < today);
-  const transfers = transfersIn(data, { accountIds: [] }, range);
-  const balance = sum(ins) - sum(outs);
+  // Sem filtro, os cards mostram o período inteiro; com filtro, só o que passa nele.
+  const filtering = query.trim() !== "" || type !== "all" || (Object.keys(EMPTY_FILTERS) as (keyof Filters)[]).some((k) => k !== "regime" && isActive(filters, k));
+  const sides = filtering ? filteredSides : inPeriod;
+  const ins = sides.filter((m) => m.type === "inflow");
+  const outs = sides.filter((m) => m.type === "outflow");
+  const overdue = (filtering ? filtered : inPeriod).filter((m) => !m.paid && m.date < today);
+  // Transferência não tem cliente, categoria nem situação: com esses filtros o card não se aplica.
+  const transfersApply = !query.trim() && type === "all" && (Object.keys(EMPTY_FILTERS) as (keyof Filters)[]).every((k) => k === "regime" || k === "accountIds" || !isActive(filters, k));
+  const transfers = transfersIn(data, { accountIds: filters.accountIds }, range);
+  const count = filtering ? filtered.length : inPeriod.length;
+  const balance = filtering ? filtered.reduce((s, m) => s + (m.type === "inflow" ? m.amount : -m.amount), 0) : sum(ins) - sum(outs);
+  const tag = filtering ? " · com filtros" : "";
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pages - 1);
@@ -283,8 +293,8 @@ export default function MovimentosPage() {
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-5">
         <HeroCard
           label="Total de lançamentos"
-          count={inPeriod.length}
-          sub={`Saldo · ${formatBRL(balance)}`}
+          count={count}
+          sub={`Saldo · ${formatBRL(balance)}${tag}`}
           dimmed={cardFocus !== null}
           onClick={cardFocus ? () => focusCard(null) : undefined}
         />
@@ -292,7 +302,7 @@ export default function MovimentosPage() {
           label="Entradas"
           tone="success"
           amount={sum(ins)}
-          sub={`${ins.length} lançamentos`}
+          sub={`${ins.length} lançamentos${tag}`}
           active={cardFocus === "inflow"}
           dimmed={cardFocus !== null && cardFocus !== "inflow"}
           onClick={() => focusCard("inflow")}
@@ -301,7 +311,7 @@ export default function MovimentosPage() {
           label="Saídas"
           tone="danger"
           amount={sum(outs)}
-          sub={`${outs.length} lançamentos`}
+          sub={`${outs.length} lançamentos${tag}`}
           active={cardFocus === "outflow"}
           dimmed={cardFocus !== null && cardFocus !== "outflow"}
           onClick={() => focusCard("outflow")}
@@ -309,8 +319,8 @@ export default function MovimentosPage() {
         <KpiCard
           label="Transferências"
           tone="info"
-          amount={sum(transfers)}
-          sub={`${transfers.length} entre contas`}
+          {...(transfersApply ? { amount: sum(transfers) } : { value: "—" })}
+          sub={transfersApply ? `${transfers.length} entre contas${filters.accountIds.length ? tag : ""}` : "Não se aplica a este filtro"}
           active={cardFocus === "transfer"}
           dimmed={cardFocus !== null && cardFocus !== "transfer"}
           onClick={() => focusCard("transfer")}
@@ -319,7 +329,7 @@ export default function MovimentosPage() {
           label="Atrasados"
           tone="warning"
           amount={sum(overdue)}
-          sub={`${overdue.length} vencidos até hoje`}
+          sub={`${overdue.length} vencidos até hoje${tag}`}
           active={cardFocus === "overdue"}
           dimmed={cardFocus !== null && cardFocus !== "overdue"}
           onClick={() => focusCard("overdue")}
